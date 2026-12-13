@@ -8,17 +8,20 @@ Pessimistic locking for EF Core. Supports PostgreSQL, MySQL, and SQL Server.
 
 ## Installation
 
+```bash
+dotnet add package EntityFrameworkCore.Locking
 ```
-dotnet add package EntityFrameworkCore.Locking.PostgreSQL
-dotnet add package EntityFrameworkCore.Locking.MySql
-dotnet add package EntityFrameworkCore.Locking.SqlServer
-```
+
+The locking package contains support for all three databases. Your application supplies its EF Core provider. If you are moving from a 1.x provider-specific locking package, see the [upgrade guide](https://github.com/mnbuhl/efcore-locking/blob/main/UPGRADING.md).
 
 ## Setup
 
-Call `.UseLocking()` after your provider's `Use*()` call:
+Import `EntityFrameworkCore.Locking` and call `.UseLocking()` after configuring your EF Core provider:
 
 ```csharp
+using EntityFrameworkCore.Locking;
+using Microsoft.EntityFrameworkCore;
+
 // PostgreSQL
 services.AddDbContext<AppDbContext>(o =>
     o.UseNpgsql(connectionString)
@@ -99,7 +102,7 @@ await tx.CommitAsync();
 
 ### PostgreSQL-only modes
 
-Available when referencing `EntityFrameworkCore.Locking.PostgreSQL`:
+Available when the context uses the PostgreSQL provider:
 
 ```csharp
 // FOR NO KEY UPDATE — blocks writers but allows FOR KEY SHARE (FK lookups)
@@ -381,19 +384,16 @@ The following scenarios are not detected at build or execution time:
 
 ## EF Core compatibility
 
-EF Core dependencies are bounded to `[10.0.0,12.0.0)`: version 10.0.0 or newer,
-including 11.x, excluding 12.0.0. Provider dependencies can further restrict the
-versions NuGet can resolve.
+The locking package supports EF Core `[10.0.0,12.0.0)`. Install the EF Core
+provider in your application, using a version compatible with your EF Core version.
 
-| Provider | Dependency | Current verification |
+| Database | Application EF Core provider | Current verification |
 |----------|------------|----------------------|
 | PostgreSQL | Npgsql `[10.0.0,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. |
 | SQL Server | Microsoft SQL Server `[10.0.0,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. |
 | MySQL / MariaDB | Microting `[10.0.6,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. Microting 10.0.6 requires EF Core 10.0.6–10.0.999; Microting 11.0.0 requires EF Core 11.0.0–11.0.999. |
 
-The dependency ranges allow future compatible provider releases; they do not
-establish compatibility with unpublished releases. CI tests the combinations
-listed above. EF Core 11 requires .NET 11.
+CI tests the combinations listed above. EF Core 11 requires .NET 11.
 
 Tests default to the EF Core 10 minimums. Select the EF Core 11 provider versions
 with `-p:EfCoreMajor=11`, limiting the target frameworks to .NET 11, for example:
@@ -406,12 +406,11 @@ The same option applies to the PostgreSQL, SQL Server and core test projects.
 
 ### Migrating from Pomelo
 
-The MySQL package now uses `Microting.EntityFrameworkCore.MySql`. Replace direct
+For MySQL, use the `Microting.EntityFrameworkCore.MySql` EF Core provider. Replace direct
 `Pomelo.EntityFrameworkCore.MySql` package references and provider namespace imports
 with their `Microting.EntityFrameworkCore.MySql` equivalents. Version 10.0.6 is the
 minimum because it introduced the renamed assembly and namespaces. Keep calling
-`UseMySql(...).UseLocking()` as before. Remove Pomelo references to avoid loading
-two MySQL providers.
+`UseMySql(...).UseLocking()` and import `EntityFrameworkCore.Locking`.
 
 ## Benchmarks
 

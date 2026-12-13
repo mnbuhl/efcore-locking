@@ -1,6 +1,5 @@
 using System.Data;
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.SqlServer.Tests.Fixtures;
 using EntityFrameworkCore.Locking.Tests.Infrastructure;
 using Microsoft.Data.SqlClient;

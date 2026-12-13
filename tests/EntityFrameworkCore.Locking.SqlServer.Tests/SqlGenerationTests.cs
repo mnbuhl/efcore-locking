@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
@@ -152,5 +151,24 @@ public class SqlGenerationTests
         );
         Action generate = () => ctx.Products.ForShare(LockBehavior.SkipLocked).ToQueryString();
         generate.Should().Throw<LockingConfigurationException>();
+    }
+
+    [Fact]
+    public void ForUpdate_ToQueryString_PreservesAliasesAndHintsInCorrelatedSubqueries()
+    {
+        using var ctx = new TestDbContext(
+            new DbContextOptionsBuilder<TestDbContext>()
+                .UseSqlServer("Server=localhost;Database=SqlGeneration;Integrated Security=true")
+                .UseLocking()
+                .Options
+        );
+
+        var sql = ctx.Products.Where(p => ctx.Products.Any(other => other.Id > p.Id)).ForUpdate().ToQueryString();
+
+        const string hint = "WITH (UPDLOCK, HOLDLOCK, ROWLOCK)";
+        sql.Should().Contain($"FROM [Products] AS [p] {hint}");
+        sql.Should().Contain($"FROM [Products] AS [p0] {hint}");
+        sql.Should().Contain("[p0].[Id] > [p].[Id]");
+        sql.Should().NotContain("__efcore_locking_");
     }
 }

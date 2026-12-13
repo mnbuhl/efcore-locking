@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>false</IsTestProject>
+    <TargetFramework>net$(EfCoreMajor).0</TargetFramework>
+    <DefineConstants>$(DefineConstants);$(LockingProvider)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageVersion Include="EntityFrameworkCore.Locking" Version="$(LockingPackageVersion)" />
+    <PackageReference Include="EntityFrameworkCore.Locking" />
+    <PackageReference
+      Include="Npgsql.EntityFrameworkCore.PostgreSQL"
+      Condition="'$(LockingProvider)' == 'PostgreSQL'"
+    />
+    <PackageReference
+      Include="Microting.EntityFrameworkCore.MySql"
+      Condition="'$(LockingProvider)' == 'MySql'"
+    />
+    <PackageReference
+      Include="Microsoft.EntityFrameworkCore.SqlServer"
+      Condition="'$(LockingProvider)' == 'SqlServer'"
+    />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,4 @@
 using EntityFrameworkCore.Locking;
-using EntityFrameworkCore.Locking.Exceptions;
-using EntityFrameworkCore.Locking.PostgreSQL;
 using InventoryApi;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;

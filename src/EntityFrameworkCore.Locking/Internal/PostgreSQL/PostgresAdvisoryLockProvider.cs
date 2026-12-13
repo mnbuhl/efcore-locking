@@ -1,12 +1,11 @@
+using System.Data;
 using System.Data.Common;
 using System.IO.Hashing;
 using System.Text;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.Internal;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
 
 namespace EntityFrameworkCore.Locking.PostgreSQL;
 
@@ -34,9 +33,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             if (timeout.HasValue && !hasExistingTx)
             {
                 // Micro-transaction: SET LOCAL is auto-discarded on COMMIT; pg_advisory_lock is session-scoped and survives.
-                await using var tx = await ((NpgsqlConnection)connection)
-                    .BeginTransactionAsync(ct)
-                    .ConfigureAwait(false);
+                await using var tx = await connection.BeginTransactionAsync(ct).ConfigureAwait(false);
                 await using var setCmd = connection.CreateCommand();
                 setCmd.Transaction = tx;
                 setCmd.CommandText = $"SET LOCAL lock_timeout = '{(long)timeout.Value.TotalMilliseconds}ms'";
@@ -45,7 +42,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 await using var lockCmd = connection.CreateCommand();
                 lockCmd.Transaction = tx;
                 lockCmd.CommandText = $"SELECT {acquireFunction}($1)";
-                lockCmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+                AddParameter(lockCmd, lockKey, DbType.Int64);
                 await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
 
                 await tx.CommitAsync(ct).ConfigureAwait(false);
@@ -61,11 +58,14 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                     await setCmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
                 }
                 lockCmd.CommandText = $"SELECT {acquireFunction}($1)";
-                lockCmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+                AddParameter(lockCmd, lockKey, DbType.Int64);
                 await lockCmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
             }
         }
-        catch (PostgresException ex) when (ex.SqlState is "55P03" or "57014")
+        catch (DbException ex)
+            when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType)
+                && ex.SqlState is "55P03" or "57014"
+            )
         {
             throw new LockTimeoutException($"Timed out waiting for distributed lock '{key}'.", ex);
         }
@@ -86,7 +86,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
         var tryAcquireFunction = GetTryAcquireFunction(mode);
         await using var cmd = connection.CreateCommand();
         cmd.CommandText = $"SELECT {tryAcquireFunction}($1)";
-        cmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+        AddParameter(cmd, lockKey, DbType.Int64);
         var result = await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         if (result is false or null)
             return null;
@@ -110,7 +110,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
 
             if (timeout.HasValue && !hasExistingTx)
             {
-                using var tx = ((NpgsqlConnection)connection).BeginTransaction();
+                using var tx = connection.BeginTransaction();
                 using var setCmd = connection.CreateCommand();
                 setCmd.Transaction = tx;
                 setCmd.CommandText = $"SET LOCAL lock_timeout = '{(long)timeout.Value.TotalMilliseconds}ms'";
@@ -119,7 +119,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 using var lockCmd = connection.CreateCommand();
                 lockCmd.Transaction = tx;
                 lockCmd.CommandText = $"SELECT {acquireFunction}($1)";
-                lockCmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+                AddParameter(lockCmd, lockKey, DbType.Int64);
                 lockCmd.ExecuteScalar();
 
                 tx.Commit();
@@ -134,11 +134,14 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 }
                 using var lockCmd = connection.CreateCommand();
                 lockCmd.CommandText = $"SELECT {acquireFunction}($1)";
-                lockCmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+                AddParameter(lockCmd, lockKey, DbType.Int64);
                 lockCmd.ExecuteScalar();
             }
         }
-        catch (PostgresException ex) when (ex.SqlState is "55P03" or "57014")
+        catch (DbException ex)
+            when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType)
+                && ex.SqlState is "55P03" or "57014"
+            )
         {
             throw new LockTimeoutException($"Timed out waiting for distributed lock '{key}'.", ex);
         }
@@ -158,7 +161,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
         var tryAcquireFunction = GetTryAcquireFunction(mode);
         using var cmd = connection.CreateCommand();
         cmd.CommandText = $"SELECT {tryAcquireFunction}($1)";
-        cmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+        AddParameter(cmd, lockKey, DbType.Int64);
         var result = cmd.ExecuteScalar();
         if (result is false or null)
             return null;
@@ -192,7 +195,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             DistributedLockRegistry.Unregister(context, connection, key);
             await using var cmd = connection.CreateCommand();
             cmd.CommandText = $"SELECT {releaseFunction}($1)";
-            cmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+            AddParameter(cmd, lockKey, DbType.Int64);
             await cmd.ExecuteScalarAsync(ct).ConfigureAwait(false);
         }
 
@@ -201,7 +204,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             DistributedLockRegistry.Unregister(context, connection, key);
             using var cmd = connection.CreateCommand();
             cmd.CommandText = $"SELECT {releaseFunction}($1)";
-            cmd.Parameters.Add(new NpgsqlParameter<long> { TypedValue = lockKey });
+            AddParameter(cmd, lockKey, DbType.Int64);
             cmd.ExecuteScalar();
         }
 
@@ -296,7 +299,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 }
             }
         }
-        catch (PostgresException ex)
+        catch (DbException ex) when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType))
         {
             throw Translate(ex, key, ct);
         }
@@ -325,7 +328,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 ReadOutcome(await command.ExecuteScalarAsync(ct).ConfigureAwait(false), key)
             );
         }
-        catch (PostgresException ex)
+        catch (DbException ex) when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType))
         {
             throw Translate(ex, key, ct);
         }
@@ -382,7 +385,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 }
             }
         }
-        catch (PostgresException ex)
+        catch (DbException ex) when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType))
         {
             throw Translate(ex, key, CancellationToken.None);
         }
@@ -406,7 +409,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             using var command = CreateTransactionLockCommand(context, connection, key, mode, tryAcquire: true);
             return new TransactionDistributedLockResult(key, ReadOutcome(command.ExecuteScalar(), key));
         }
-        catch (PostgresException ex)
+        catch (DbException ex) when (DatabaseError.IsFrom(ex, PostgresExceptionTranslator.ServerErrorType))
         {
             throw Translate(ex, key, CancellationToken.None);
         }
@@ -443,14 +446,14 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             connection,
             "SELECT set_config('lock_timeout', (CASE WHEN setting::int = 0 THEN $1 ELSE LEAST(setting::int, $1) END)::text || 'ms', true) FROM pg_catalog.pg_settings WHERE name = 'lock_timeout'"
         );
-        command.Parameters.Add(new NpgsqlParameter<int> { TypedValue = milliseconds });
+        AddParameter(command, milliseconds, DbType.Int32);
         return command;
     }
 
     private static DbCommand CreateTimeoutCommand(DbContext context, DbConnection connection, string value)
     {
         var command = CreateCommand(context, connection, "SELECT set_config('lock_timeout', $1, true)");
-        command.Parameters.Add(new NpgsqlParameter<string> { TypedValue = value });
+        AddParameter(command, value, DbType.String);
         return command;
     }
 
@@ -467,8 +470,16 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
             function += "_shared";
         var command = CreateCommand(context, connection, $"SELECT {function}($1)");
         command.CommandTimeout = 0;
-        command.Parameters.Add(new NpgsqlParameter<long> { TypedValue = ComputeKey(key) });
+        AddParameter(command, ComputeKey(key), DbType.Int64);
         return command;
+    }
+
+    private static void AddParameter(DbCommand command, object value, DbType dbType)
+    {
+        var parameter = command.CreateParameter();
+        parameter.DbType = dbType;
+        parameter.Value = value;
+        command.Parameters.Add(parameter);
     }
 
     private static string ReadTimeout(object? value, string key) =>
@@ -485,7 +496,7 @@ internal sealed class PostgresAdvisoryLockProvider : IAdvisoryLockProvider
                 $"Unexpected acquisition result for transaction distributed lock '{key}'."
             );
 
-    private static Exception Translate(PostgresException ex, string key, CancellationToken ct)
+    private static Exception Translate(DbException ex, string key, CancellationToken ct)
     {
         if (ct.IsCancellationRequested)
             return new OperationCanceledException(

@@ -1,5 +1,4 @@
 using EntityFrameworkCore.Locking;
-using EntityFrameworkCore.Locking.PostgreSQL;
 using Microsoft.EntityFrameworkCore;
 using QueueProcessor;
 

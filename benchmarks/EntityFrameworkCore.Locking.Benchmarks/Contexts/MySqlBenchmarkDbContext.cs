@@ -1,5 +1,4 @@
 using EntityFrameworkCore.Locking.Benchmarks.Entities;
-using EntityFrameworkCore.Locking.MySql;
 using Microsoft.EntityFrameworkCore;
 
 namespace EntityFrameworkCore.Locking.Benchmarks.Contexts;

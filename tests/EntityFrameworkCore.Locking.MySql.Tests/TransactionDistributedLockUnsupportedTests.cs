@@ -1,6 +1,5 @@
 using System.Data;
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 

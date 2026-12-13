@@ -1,5 +1,3 @@
-using EntityFrameworkCore.Locking.Abstractions;
-
 namespace EntityFrameworkCore.Locking;
 
 /// <summary>The immutable outcome of a transaction-scoped distributed lock acquisition attempt.</summary>

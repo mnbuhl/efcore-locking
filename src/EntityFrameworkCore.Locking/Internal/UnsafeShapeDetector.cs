@@ -1,4 +1,3 @@
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore.Query.SqlExpressions;
 
 namespace EntityFrameworkCore.Locking.Internal;

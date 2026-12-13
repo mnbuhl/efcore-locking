@@ -2,7 +2,6 @@ using System.Data;
 using System.Transactions;
 using AwesomeAssertions;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Xunit;

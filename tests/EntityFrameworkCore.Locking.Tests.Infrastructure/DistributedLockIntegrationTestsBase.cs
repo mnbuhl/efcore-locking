@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using Xunit;
 
 namespace EntityFrameworkCore.Locking.Tests.Infrastructure;

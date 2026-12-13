@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>Base class for all exceptions thrown by EntityFrameworkCore.Locking.</summary>
 public class LockingException : Exception

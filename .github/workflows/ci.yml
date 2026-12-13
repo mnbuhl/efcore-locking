@@ -10,6 +10,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      LOCKING_PACKAGE_VERSION: 2.0.0-ci.${{ github.run_id }}.${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
       - name: Setup .NET
@@ -25,9 +27,25 @@ jobs:
       - name: Restore
         run: dotnet restore
       - name: Build
-        run: dotnet build --no-restore --configuration Release
+        run: dotnet build --no-restore --configuration Release -p:Version="$LOCKING_PACKAGE_VERSION"
       - name: Pack
-        run: dotnet pack --no-build --configuration Release --output ./artifacts
+        run: dotnet pack --no-build --configuration Release --output ./artifacts -p:Version="$LOCKING_PACKAGE_VERSION"
+      - name: Verify the packed package
+        run: |
+          shopt -s nullglob
+          packages=(artifacts/*.nupkg)
+          test "${#packages[@]}" -eq 1
+          assemblies=$(unzip -Z1 "${packages[0]}" | sed -n 's|^lib/[^/]*/\(.*\.dll\)$|\1|p' | sort -u)
+          test "$assemblies" = EntityFrameworkCore.Locking.dll
+          for ef_major in 10 11; do
+            for provider in PostgreSQL MySql SqlServer; do
+              dotnet run --project tests/PackageSmoke --configuration Release \
+                -p:EfCoreMajor="$ef_major" -p:LockingProvider="$provider" \
+                -p:LockingPackageVersion="$LOCKING_PACKAGE_VERSION" \
+                -p:ArtifactsPath="$PWD/artifacts/smoke/$ef_major/$provider" \
+                -p:RestoreAdditionalProjectSources="$PWD/artifacts"
+            done
+          done
 
   test:
     name: ${{ matrix.project }} (${{ matrix.framework }}, EF ${{ matrix.ef-major }})

@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace EntityFrameworkCore.Locking.Internal;
 
 internal static class LockTagConstants
@@ -59,7 +61,7 @@ internal static class LockTagConstants
     /// Parses a lock tag produced by <see cref="BuildTag"/> back into <see cref="LockOptions"/>.
     /// Format: __efcore_locking:{LockMode}:{LockBehavior}:{timeout_ms | empty}
     /// </summary>
-    internal static bool TryParse(string tag, out LockOptions? options)
+    internal static bool TryParse(string tag, [NotNullWhen(true)] out LockOptions? options)
     {
         options = null;
         if (!tag.StartsWith(Prefix, StringComparison.Ordinal))

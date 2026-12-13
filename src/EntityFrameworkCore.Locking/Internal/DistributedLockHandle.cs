@@ -1,5 +1,4 @@
 using System.Data.Common;
-using EntityFrameworkCore.Locking.Abstractions;
 
 namespace EntityFrameworkCore.Locking.Internal;
 

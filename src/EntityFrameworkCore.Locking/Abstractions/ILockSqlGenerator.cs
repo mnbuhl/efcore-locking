@@ -1,7 +1,7 @@
 namespace EntityFrameworkCore.Locking.Abstractions;
 
 /// <summary>Generates provider-specific SQL fragments for row-level lock clauses.</summary>
-public interface ILockSqlGenerator
+internal interface ILockSqlGenerator
 {
     /// <summary>
     /// Returns the SQL fragment to append (Postgres/MySQL) or inject at table-level (SQL Server).

@@ -10,7 +10,7 @@ public sealed record LockOptions
     /// Maximum time to wait for the lock. Only meaningful when <see cref="Behavior"/> is
     /// <see cref="LockBehavior.Wait"/>. Null means wait indefinitely.
     /// Not all providers support per-query timeout; those that do not throw
-    /// <see cref="Exceptions.LockingConfigurationException"/>.
+    /// <see cref="LockingConfigurationException"/>.
     /// </summary>
     public TimeSpan? Timeout { get; init; }
 }

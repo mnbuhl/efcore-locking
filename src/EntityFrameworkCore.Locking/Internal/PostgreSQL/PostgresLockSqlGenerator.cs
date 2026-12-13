@@ -1,16 +1,20 @@
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 
-namespace EntityFrameworkCore.Locking.MySql;
+namespace EntityFrameworkCore.Locking.PostgreSQL;
 
-public sealed class MySqlLockSqlGenerator : ILockSqlGenerator
+/// <summary>Generates PostgreSQL FOR UPDATE / FOR SHARE SQL fragments.</summary>
+internal sealed class PostgresLockSqlGenerator : ILockSqlGenerator
 {
-    public string GenerateLockClause(LockOptions options)
+    public string GenerateLockClause(LockOptions options) => GenerateLockClause(options, null);
+
+    internal string GenerateLockClause(LockOptions options, string? delimitedTableAlias)
     {
         var mode = options.Mode switch
         {
             LockMode.ForUpdate => "FOR UPDATE",
             LockMode.ForShare => "FOR SHARE",
+            LockMode.ForNoKeyUpdate => "FOR NO KEY UPDATE",
+            LockMode.ForKeyShare => "FOR KEY SHARE",
             _ => throw new LockingConfigurationException($"Unsupported lock mode: {options.Mode}"),
         };
 
@@ -22,19 +26,18 @@ public sealed class MySqlLockSqlGenerator : ILockSqlGenerator
             _ => throw new LockingConfigurationException($"Unsupported lock behavior: {options.Behavior}"),
         };
 
-        return $"{mode}{modifier}";
+        var target = delimitedTableAlias is null ? string.Empty : $" OF {delimitedTableAlias}";
+        return $"{mode}{target}{modifier}";
     }
 
     public bool SupportsLockOptions(LockOptions options) => true;
 
     public string? GeneratePreStatementSql(LockOptions options)
     {
-        // MySQL timeout is in seconds (integer, min 1); convert ms ceiling
+        // Postgres WAIT with timeout: SET LOCAL lock_timeout (transaction-scoped, reverts at transaction end)
         if (options.Behavior == LockBehavior.Wait && options.Timeout.HasValue)
-        {
-            var seconds = Math.Max(1L, (long)Math.Ceiling(options.Timeout.Value.TotalSeconds));
-            return $"SET SESSION innodb_lock_wait_timeout = {seconds}";
-        }
+            return $"SET LOCAL lock_timeout = '{(long)options.Timeout.Value.TotalMilliseconds}ms'";
+
         return null;
     }
 }

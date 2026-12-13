@@ -1,15 +1,16 @@
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
-using Npgsql;
+using EntityFrameworkCore.Locking.Internal;
 
 namespace EntityFrameworkCore.Locking.PostgreSQL;
 
 /// <summary>Translates Npgsql exceptions to typed locking exceptions.</summary>
-public sealed class PostgresExceptionTranslator : IExceptionTranslator
+internal sealed class PostgresExceptionTranslator : IExceptionTranslator
 {
+    internal const string ServerErrorType = "Npgsql.PostgresException";
+
     public LockingException? Translate(Exception exception)
     {
-        var pgEx = exception as PostgresException ?? exception.InnerException as PostgresException;
+        var pgEx = DatabaseError.Find(exception, ServerErrorType);
 
         if (pgEx is null)
             return null;

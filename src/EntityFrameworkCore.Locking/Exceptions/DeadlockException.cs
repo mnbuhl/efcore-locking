@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>Thrown when the database detects a deadlock involving the current transaction.</summary>
 public class DeadlockException : LockAcquisitionFailedException

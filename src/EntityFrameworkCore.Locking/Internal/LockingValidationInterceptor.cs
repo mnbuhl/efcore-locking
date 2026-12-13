@@ -1,7 +1,6 @@
 using System.Data.Common;
 using System.Transactions;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -16,7 +15,7 @@ namespace EntityFrameworkCore.Locking.Internal;
 /// Does NOT rewrite SQL — validation and cleanup only.
 /// Stateless: resolves ILockingProvider from the DbContext service provider per-command.
 /// </summary>
-public sealed class LockingValidationInterceptor : DbCommandInterceptor
+internal sealed class LockingValidationInterceptor : DbCommandInterceptor
 {
     public override InterceptionResult<DbDataReader> ReaderExecuting(
         DbCommand command,

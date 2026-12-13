@@ -1,11 +1,5 @@
 using System.Runtime.CompilerServices;
 
-// Provider assemblies need access to LockContext, LockTagConstants, UnsafeShapeDetector,
-// LockingValidationInterceptor, and LockingOptionsExtension.
-[assembly: InternalsVisibleTo("EntityFrameworkCore.Locking.PostgreSQL")]
-[assembly: InternalsVisibleTo("EntityFrameworkCore.Locking.MySql")]
-[assembly: InternalsVisibleTo("EntityFrameworkCore.Locking.SqlServer")]
-
 // Benchmark assemblies
 [assembly: InternalsVisibleTo("EntityFrameworkCore.Locking.Benchmarks")]
 

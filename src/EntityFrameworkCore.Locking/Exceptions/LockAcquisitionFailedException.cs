@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>Thrown when a row-level lock cannot be acquired from the database.</summary>
 public class LockAcquisitionFailedException : LockingException

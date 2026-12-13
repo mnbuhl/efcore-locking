@@ -2,9 +2,9 @@ using EntityFrameworkCore.Locking.Abstractions;
 
 namespace EntityFrameworkCore.Locking.SqlServer;
 
-public sealed class SqlServerLockSqlGenerator : ILockSqlGenerator
+internal sealed class SqlServerLockSqlGenerator : ILockSqlGenerator
 {
-    // SQL Server uses table hints, not trailing clauses — the clause is embedded via VisitTable
+    // SQL Server applies this hint to each table declaration.
     public string GenerateLockClause(LockOptions options) => BuildTableHint(options);
 
     public bool SupportsLockOptions(LockOptions options) =>

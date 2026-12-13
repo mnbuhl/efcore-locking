@@ -1,7 +1,7 @@
 namespace EntityFrameworkCore.Locking.Abstractions;
 
 /// <summary>Root provider abstraction for the locking library.</summary>
-public interface ILockingProvider
+internal interface ILockingProvider
 {
     /// <summary>Row-level lock SQL generator for this provider.</summary>
     ILockSqlGenerator RowLockGenerator { get; }

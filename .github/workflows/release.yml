@@ -122,11 +122,13 @@ jobs:
         run: dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore --configuration Release
+        run: >
+          dotnet build --no-restore --configuration Release
+          -p:Version=${{ steps.version.outputs.new_version }}
 
       - name: Pack
         run: >
-          dotnet pack --no-build --configuration Release
+          dotnet pack src/EntityFrameworkCore.Locking --no-build --configuration Release
           --output ./artifacts
           -p:Version=${{ steps.version.outputs.new_version }}
 
@@ -166,5 +168,9 @@ jobs:
         with:
           tag_name: ${{ needs.release.outputs.new_tag }}
           generate_release_notes: true
+          body: >-
+            ${{ startsWith(needs.release.outputs.new_tag, 'v2.0.0') &&
+            format('See the [2.0 upgrade guide](https://github.com/{0}/blob/{1}/UPGRADING.md) for the package and namespace changes.',
+            github.repository, needs.release.outputs.new_tag) || '' }}
           prerelease: ${{ contains(needs.release.outputs.new_version, '-') }}
           files: ./artifacts/*.nupkg

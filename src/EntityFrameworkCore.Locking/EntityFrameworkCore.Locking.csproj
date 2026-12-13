@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <PackageId>EntityFrameworkCore.Locking</PackageId>
-    <Description>Row-level locking for EF Core via ForUpdate() and ForShare() LINQ extension methods.</Description>
+    <Description>Row-level and distributed locking for EF Core with PostgreSQL, MySQL, and SQL Server.</Description>
     <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
   </PropertyGroup>
@@ -17,5 +16,6 @@
       Include="Microsoft.EntityFrameworkCore.Relational"
       Version="[10.0.0,12.0.0)"
     />
+    <PackageReference Include="System.IO.Hashing" Version="8.0.0" />
   </ItemGroup>
 </Project>

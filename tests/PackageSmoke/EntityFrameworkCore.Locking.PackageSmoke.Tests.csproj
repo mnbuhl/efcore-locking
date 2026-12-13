@@ -5,7 +5,7 @@
     <TargetFramework>net$(EfCoreMajor).0</TargetFramework>
     <DefineConstants>$(DefineConstants);$(LockingProvider)</DefineConstants>
   </PropertyGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(LockingPackageVersion)' != ''">
     <PackageVersion Include="EntityFrameworkCore.Locking" Version="$(LockingPackageVersion)" />
     <PackageReference Include="EntityFrameworkCore.Locking" />
     <PackageReference

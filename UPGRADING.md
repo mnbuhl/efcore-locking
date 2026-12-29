@@ -11,6 +11,8 @@ dotnet remove package EntityFrameworkCore.Locking.PostgreSQL
 dotnet add package EntityFrameworkCore.Locking --version 2.0.0
 ```
 
+Check your solution with `dotnet package list --include-transitive`. Remove or upgrade every 1.x locking adapter, including adapters brought in by other projects or packages. If a dependency still uses a 1.x adapter, upgrade that dependency first. NuGet can restore a 1.x adapter alongside the 2.0 core, but the adapter fails at runtime.
+
 Keep a direct reference to the EF Core provider used by the app. Add it explicitly if it previously came from the locking package.
 
 | Database | EF Core provider package |

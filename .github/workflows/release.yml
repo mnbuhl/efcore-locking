@@ -16,7 +16,7 @@ on:
         default: ''
         options: ['', alpha, beta, rc]
       version_override:
-        description: "Manual version (e.g. 1.6.2 or 1.6.2-hotfix.1) — ignores bump and pre_release"
+        description: "Manual version (e.g. 2.0.0 or 2.0.0-rc.1) — ignores bump and pre_release"
         type: string
         required: false
 
@@ -45,16 +45,15 @@ jobs:
       - name: Calculate version
         id: version
         shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRE_RELEASE: ${{ inputs.pre_release }}
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
         run: |
           set -eo pipefail
 
-          BUMP="${{ inputs.bump }}"
-          PRE_RELEASE="${{ inputs.pre_release }}"
-          VERSION_OVERRIDE="${{ inputs.version_override }}"
-
           if [[ -n "$VERSION_OVERRIDE" ]]; then
             NEW_VERSION="$VERSION_OVERRIDE"
-            NEW_TAG="v${NEW_VERSION}"
           else
             # Collect only stable tags (vX.Y.Z — no pre-release suffix)
             mapfile -t STABLE_TAGS < <(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
@@ -98,10 +97,14 @@ jobs:
             else
               NEW_VERSION="${BASE}"
             fi
-
-            NEW_TAG="v${NEW_VERSION}"
           fi
 
+          if [[ ! "$NEW_VERSION" =~ ^([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The unified package requires a release version in major 2 or later. Select a major bump or supply a version such as 2.0.0."
+            exit 1
+          fi
+
+          NEW_TAG="v${NEW_VERSION}"
           if git rev-parse -q --verify "refs/tags/${NEW_TAG}" >/dev/null; then
             echo "Tag ${NEW_TAG} already exists. Aborting." >&2
             exit 1

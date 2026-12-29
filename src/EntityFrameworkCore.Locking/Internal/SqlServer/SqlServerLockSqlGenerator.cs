@@ -8,9 +8,13 @@ internal sealed class SqlServerLockSqlGenerator : ILockSqlGenerator
     public string GenerateLockClause(LockOptions options) => BuildTableHint(options);
 
     public bool SupportsLockOptions(LockOptions options) =>
-        // READPAST cannot preserve HOLDLOCK's transaction-duration shared locks.
-        options.Mode != LockMode.ForShare
-        || options.Behavior != LockBehavior.SkipLocked;
+        options.Mode switch
+        {
+            LockMode.ForUpdate => true,
+            // READPAST cannot preserve HOLDLOCK's transaction-duration shared locks.
+            LockMode.ForShare => options.Behavior != LockBehavior.SkipLocked,
+            _ => false,
+        };
 
     public string? GeneratePreStatementSql(LockOptions options)
     {

@@ -9,8 +9,14 @@ internal sealed class SqlServerTableHints(ISqlGenerationHelper sqlHelper, string
     private readonly string _markerPrefix = $"__efcore_locking_{Guid.NewGuid():N}_";
     private readonly List<(string Marker, string AliasAndHint)> _replacements = [];
 
+    public Expression MarkTables(SelectExpression select) => base.VisitExtension(select);
+
     protected override Expression VisitExtension(Expression node)
     {
+        // A nested SELECT has its own lock scope, including tables used only in predicates.
+        if (node is SelectExpression)
+            return node;
+
         if (node is not TableExpression table)
             return base.VisitExtension(node);
 

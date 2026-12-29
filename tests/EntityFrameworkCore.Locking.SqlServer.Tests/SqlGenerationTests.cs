@@ -154,21 +154,45 @@ public class SqlGenerationTests
     }
 
     [Fact]
-    public void ForUpdate_ToQueryString_PreservesAliasesAndHintsInCorrelatedSubqueries()
+    public void ForUpdate_ToQueryString_PreservesCorrelatedAliasesAndHintsOnlyOuterTables()
     {
-        using var ctx = new TestDbContext(
-            new DbContextOptionsBuilder<TestDbContext>()
-                .UseSqlServer("Server=localhost;Database=SqlGeneration;Integrated Security=true")
-                .UseLocking()
-                .Options
-        );
+        using var ctx = CreateContext();
 
         var sql = ctx.Products.Where(p => ctx.Products.Any(other => other.Id > p.Id)).ForUpdate().ToQueryString();
 
         const string hint = "WITH (UPDLOCK, HOLDLOCK, ROWLOCK)";
         sql.Should().Contain($"FROM [Products] AS [p] {hint}");
-        sql.Should().Contain($"FROM [Products] AS [p0] {hint}");
+        sql.Should().Contain("FROM [Products] AS [p0]");
+        sql.Should().NotContain($"FROM [Products] AS [p0] {hint}");
         sql.Should().Contain("[p0].[Id] > [p].[Id]");
         sql.Should().NotContain("__efcore_locking_");
     }
+
+    [Fact]
+    public void ForKeyShare_ToQueryString_ThrowsConfigurationException()
+    {
+        using var ctx = CreateContext();
+
+        Action generate = () => ctx.Products.ForKeyShare().ToQueryString();
+
+        generate.Should().Throw<LockingConfigurationException>().WithMessage("*ForKeyShare*");
+    }
+
+    [Fact]
+    public void ForNoKeyUpdate_ToQueryString_ThrowsConfigurationException()
+    {
+        using var ctx = CreateContext();
+
+        Action generate = () => ctx.Products.ForNoKeyUpdate().ToQueryString();
+
+        generate.Should().Throw<LockingConfigurationException>().WithMessage("*ForNoKeyUpdate*");
+    }
+
+    private static TestDbContext CreateContext() =>
+        new(
+            new DbContextOptionsBuilder<TestDbContext>()
+                .UseSqlServer("Server=localhost;Database=SqlGeneration;Integrated Security=true")
+                .UseLocking()
+                .Options
+        );
 }

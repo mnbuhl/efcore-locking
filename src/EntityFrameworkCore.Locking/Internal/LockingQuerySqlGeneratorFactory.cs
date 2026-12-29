@@ -38,14 +38,18 @@ internal sealed class LockingQuerySqlGeneratorFactory(
             var tag = select.Tags.LastOrDefault(tag =>
                 tag.StartsWith(LockTagConstants.Prefix, StringComparison.Ordinal)
             );
-            if (tag is null || !LockTagConstants.TryParse(tag, out var options) || select.IsNonComposedFromSql())
+            if (tag is null || !LockTagConstants.TryParse(tag, out var options))
                 return providerGenerator.GetCommand(select);
 
-            UnsafeShapeDetector.ThrowIfUnsafe(select);
             if (!lockSqlGenerator.SupportsLockOptions(options))
                 throw new LockingConfigurationException(
                     $"Lock mode {options.Mode} with behavior {options.Behavior} is not supported by this database."
                 );
+
+            if (select.IsNonComposedFromSql())
+                return providerGenerator.GetCommand(select);
+
+            UnsafeShapeDetector.ThrowIfUnsafe(select);
 
             var sqlHelper = Dependencies.SqlGenerationHelper;
             string? clause;
@@ -69,7 +73,7 @@ internal sealed class LockingQuerySqlGeneratorFactory(
             if (lockSqlGenerator is SqlServerLockSqlGenerator)
             {
                 var tableHints = new SqlServerTableHints(sqlHelper, clause);
-                var command = providerGenerator.GetCommand(tableHints.Visit(select));
+                var command = providerGenerator.GetCommand(tableHints.MarkTables(select));
                 return Rewrite(command, tableHints.Apply);
             }
 

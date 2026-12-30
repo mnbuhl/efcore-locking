@@ -1,5 +1,6 @@
 using EntityFrameworkCore.Locking;
 using InventoryApi;
+using LockingSamples;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -7,11 +8,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 
-var connectionString =
-    builder.Configuration.GetConnectionString("Inventory")
-    ?? "Host=localhost;Database=inventory_sample;Username=postgres;Password=postgres";
+var provider = SampleDatabase.ParseProvider(builder.Configuration["DATABASE_PROVIDER"]);
+var connectionString = builder.Configuration.GetConnectionString("Inventory");
 
-builder.Services.AddDbContext<InventoryDbContext>(o => o.UseNpgsql(connectionString).UseLocking());
+builder.Services.AddDbContext<InventoryDbContext>(o =>
+    SampleDatabase.Configure(o, provider, "inventory_sample", connectionString)
+);
 
 var app = builder.Build();
 
@@ -117,8 +119,7 @@ app.MapPost(
     }
 );
 
-// PUT /products/{id}/price — ForNoKeyUpdate: blocks writers but allows FK-referencing readers.
-// Safer than ForUpdate when updating non-key columns because it doesn't block FOR KEY SHARE queries.
+// PostgreSQL's ForNoKeyUpdate allows FK-referencing readers during a non-key update.
 app.MapPut(
     "/products/{id:int}/price",
     async (int id, decimal newPrice, InventoryDbContext db) =>
@@ -128,7 +129,10 @@ app.MapPut(
 
         await using var tx = await db.Database.BeginTransactionAsync();
 
-        var product = await db.Products.Where(p => p.Id == id).ForNoKeyUpdate().FirstOrDefaultAsync();
+        var products = db.Products.Where(p => p.Id == id);
+        var product = await (
+            provider == SampleProvider.PostgreSql ? products.ForNoKeyUpdate() : products.ForUpdate()
+        ).FirstOrDefaultAsync();
 
         if (product is null)
             return Results.NotFound();
@@ -195,6 +199,22 @@ app.MapPost(
     }
 );
 
+// Hold a row lock long enough to exercise the two reservation endpoints from another client.
+app.MapPost(
+    "/products/{id:int}/hold-lock",
+    async (int id, InventoryDbContext db, CancellationToken ct) =>
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var product = await db.Products.Where(p => p.Id == id).ForUpdate().FirstOrDefaultAsync(ct);
+        if (product is null)
+            return Results.NotFound();
+
+        await Task.Delay(TimeSpan.FromSeconds(3), ct);
+        await tx.RollbackAsync(ct);
+        return Results.NoContent();
+    }
+);
+
 // POST /inventory/snapshot — TryAcquireDistributedLockAsync: non-blocking.
 // If another process is already taking a snapshot, returns 409 immediately rather than waiting.
 app.MapPost(
@@ -223,15 +243,14 @@ app.MapPost(
     }
 );
 
-// GET /products/price-sync-preview — shared distributed lock.
-// Multiple preview readers can run together, but they coordinate with the exclusive price-sync lock below.
+// Preview and price sync coordinate on the same lock key. MySQL only offers exclusive advisory locks.
 app.MapGet(
     "/products/price-sync-preview",
     async (InventoryDbContext db) =>
     {
         await using var handle = await db.Database.AcquireDistributedLockAsync(
             "products:price-sync",
-            mode: DistributedLockMode.Shared
+            mode: provider == SampleProvider.MySql ? DistributedLockMode.Exclusive : DistributedLockMode.Shared
         );
 
         var products = await db
@@ -284,6 +303,12 @@ app.MapPost(
     "/products/price-sync-transaction",
     async (InventoryDbContext db, CancellationToken ct) =>
     {
+        if (provider == SampleProvider.MySql)
+            return Results.Problem(
+                "MySQL advisory locks are session-scoped.",
+                statusCode: StatusCodes.Status501NotImplemented
+            );
+
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(ct);

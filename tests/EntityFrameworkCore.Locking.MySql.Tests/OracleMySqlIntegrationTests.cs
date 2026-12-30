@@ -1,3 +1,4 @@
+using AwesomeAssertions;
 using EntityFrameworkCore.Locking.MySql.Tests.Fixtures;
 using EntityFrameworkCore.Locking.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -23,16 +24,16 @@ public class OracleMySqlIntegrationTests(MySqlFixture fixture)
 
         await using var ownerTransaction = await owner.Database.BeginTransactionAsync();
         var locked = await owner.Products.Where(p => p.Id == product.Id).ForUpdate().SingleAsync();
-        Assert.Equal(product.Id, locked.Id);
+        locked.Id.Should().Be(product.Id);
 
         await using var contender = CreateContext();
         await using var contenderTransaction = await contender.Database.BeginTransactionAsync();
         var query = contender.Products.Where(p => p.Id == product.Id);
-        Assert.Empty(await query.ForUpdate(LockBehavior.SkipLocked).ToListAsync());
-        var exception = await Assert.ThrowsAsync<LockTimeoutException>(() =>
-            query.ForUpdate(LockBehavior.NoWait).ToListAsync()
-        );
-        Assert.IsType<global::MySql.Data.MySqlClient.MySqlException>(exception.InnerException);
+        (await query.ForUpdate(LockBehavior.SkipLocked).ToListAsync()).Should().BeEmpty();
+
+        Func<Task> loadWithoutWaiting = () => query.ForUpdate(LockBehavior.NoWait).ToListAsync();
+        var failure = await loadWithoutWaiting.Should().ThrowExactlyAsync<LockTimeoutException>();
+        failure.Which.InnerException.Should().BeOfType<global::MySql.Data.MySqlClient.MySqlException>();
     }
 
     [Fact]
@@ -44,14 +45,14 @@ public class OracleMySqlIntegrationTests(MySqlFixture fixture)
 
         await using (await owner.Database.AcquireDistributedLockAsync(key))
         {
-            Assert.Null(await contender.Database.TryAcquireDistributedLockAsync(key));
-            await Assert.ThrowsAsync<LockTimeoutException>(() =>
-                contender.Database.AcquireDistributedLockAsync(key, TimeSpan.FromSeconds(1))
-            );
+            (await contender.Database.TryAcquireDistributedLockAsync(key)).Should().BeNull();
+
+            Func<Task> acquire = () => contender.Database.AcquireDistributedLockAsync(key, TimeSpan.FromSeconds(1));
+            await acquire.Should().ThrowExactlyAsync<LockTimeoutException>();
         }
 
         await using var acquired = await contender.Database.TryAcquireDistributedLockAsync(key);
-        Assert.NotNull(acquired);
+        acquired.Should().NotBeNull();
     }
 
     private TestDbContext CreateContext() =>

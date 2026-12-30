@@ -21,7 +21,7 @@
        projects disable CPM and declare bounded dependency ranges themselves. -->
   <PropertyGroup>
     <EfCoreMajor Condition="'$(EfCoreMajor)' == ''">10</EfCoreMajor>
-    <OracleMySqlVersion>10.0.12</OracleMySqlVersion>
+    <OracleMySqlVersion>10.0.1</OracleMySqlVersion>
     <OracleMySqlVersion Condition="'$(EfCoreMajor)' == '11'">11.0.0-preview</OracleMySqlVersion>
     <!-- Microting 10.0.6 first introduced the renamed assembly and namespaces. -->
     <MicrotingVersion>10.0.6</MicrotingVersion>

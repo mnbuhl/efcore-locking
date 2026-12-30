@@ -16,32 +16,21 @@ The locking package contains support for all three databases. Your application s
 
 ## Setup
 
-Import `EntityFrameworkCore.Locking` and call `.UseLocking()` after configuring your EF Core provider:
+Register locking alongside your existing EF Core context registration. Either registration can come first.
 
 ```csharp
 using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
 
-// PostgreSQL
-services.AddDbContext<AppDbContext>(o =>
-    o.UseNpgsql(connectionString)
-     .UseLocking());
-
-// MySQL
-services.AddDbContext<AppDbContext>(o =>
-    o.UseMySql(connectionString, serverVersion)
-     .UseLocking());
-
-// MySQL with Oracle Connector/NET
-services.AddDbContext<AppDbContext>(o =>
-    o.UseMySQL(connectionString)
-     .UseLocking());
-
-// SQL Server
-services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(connectionString)
-     .UseLocking());
+services.AddEntityFrameworkCoreLocking<AppDbContext>();
+services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 ```
+
+This enables row-level and distributed locking on the configured context. For MySQL, configure
+`UseMySql(connectionString, serverVersion)` or Oracle's `UseMySQL(connectionString)`. For SQL
+Server, configure `UseSqlServer(connectionString)`.
+
+For contexts whose options you build directly, call `.UseLocking()` after configuring the provider.
 
 ## Row-level locks
 

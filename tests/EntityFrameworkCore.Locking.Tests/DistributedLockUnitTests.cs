@@ -297,16 +297,12 @@ public class DistributedLockUnitTests
         fakeConn ??= new FakeDbConnection();
         fakeProvider ??= new FakeLockingProvider();
 
-        var options = new DbContextOptionsBuilder<FakeDbContext>()
+        var builder = new DbContextOptionsBuilder<FakeDbContext>()
             .UseSqlServer(fakeConn)
-            .EnableServiceProviderCaching(false)
-            .Options;
+            .EnableServiceProviderCaching(false);
 
-        // Inject the fake locking provider via the options extension
-        var extension = new LockingOptionsExtension(fakeProvider);
-        options = (DbContextOptions<FakeDbContext>)options.WithExtension(extension);
-
-        return new FakeDbContext(options, fakeProvider);
+        LockingOptionsBuilderExtensions.ConfigureLocking(builder, fakeProvider);
+        return new FakeDbContext(builder.Options, fakeProvider);
     }
 }
 

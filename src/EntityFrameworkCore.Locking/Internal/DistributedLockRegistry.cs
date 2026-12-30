@@ -1,6 +1,5 @@
 using System.Data.Common;
 using System.Runtime.CompilerServices;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace EntityFrameworkCore.Locking.Internal;

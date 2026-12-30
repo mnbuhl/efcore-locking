@@ -1,36 +1,26 @@
 using EntityFrameworkCore.Locking;
-using EntityFrameworkCore.Locking.PostgreSQL;
+using LockingSamples;
 using Microsoft.EntityFrameworkCore;
 using QueueProcessor;
 
-var connectionString =
-    args.FirstOrDefault()
-    ?? Environment.GetEnvironmentVariable("CONNECTION_STRING")
-    ?? "Host=localhost;Database=queue_sample;Username=postgres;Password=postgres";
+var provider = SampleDatabase.ParseProvider(Environment.GetEnvironmentVariable("DATABASE_PROVIDER"));
+var connectionString = args.FirstOrDefault() ?? Environment.GetEnvironmentVariable("CONNECTION_STRING");
 
 // --- Setup ---
-var optionsBuilder = new DbContextOptionsBuilder<JobDbContext>().UseNpgsql(connectionString).UseLocking();
-
-await using (var db = new JobDbContext(optionsBuilder.Options))
-{
-    await db.Database.EnsureDeletedAsync();
-}
+var optionsBuilder = new DbContextOptionsBuilder<JobDbContext>();
+SampleDatabase.Configure(optionsBuilder, provider, "queue_sample", connectionString);
 
 await using (var db = new JobDbContext(optionsBuilder.Options))
 {
     await db.Database.EnsureCreatedAsync();
 
-    // Seed 20 jobs if the table is empty
-    if (!await db.Jobs.AnyAsync())
-    {
-        db.Jobs.AddRange(
-            Enumerable
-                .Range(1, 20)
-                .Select(i => new Job { Payload = $"task-{i:D3}", CreatedAt = DateTime.UtcNow.AddSeconds(-i) })
-        );
-        await db.SaveChangesAsync();
-        Console.WriteLine("Seeded 20 jobs.");
-    }
+    db.Jobs.AddRange(
+        Enumerable
+            .Range(1, 20)
+            .Select(i => new Job { Payload = $"task-{i:D3}", CreatedAt = DateTime.UtcNow.AddSeconds(-i) })
+    );
+    await db.SaveChangesAsync();
+    Console.WriteLine("Seeded 20 jobs.");
 }
 
 // --- Run 4 concurrent workers ---

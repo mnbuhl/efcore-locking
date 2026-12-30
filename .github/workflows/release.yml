@@ -45,16 +45,15 @@ jobs:
       - name: Calculate version
         id: version
         shell: bash
+        env:
+          BUMP: ${{ inputs.bump }}
+          PRE_RELEASE: ${{ inputs.pre_release }}
+          VERSION_OVERRIDE: ${{ inputs.version_override }}
         run: |
           set -eo pipefail
 
-          BUMP="${{ inputs.bump }}"
-          PRE_RELEASE="${{ inputs.pre_release }}"
-          VERSION_OVERRIDE="${{ inputs.version_override }}"
-
           if [[ -n "$VERSION_OVERRIDE" ]]; then
             NEW_VERSION="$VERSION_OVERRIDE"
-            NEW_TAG="v${NEW_VERSION}"
           else
             # Collect only stable tags (vX.Y.Z — no pre-release suffix)
             mapfile -t STABLE_TAGS < <(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
@@ -98,10 +97,9 @@ jobs:
             else
               NEW_VERSION="${BASE}"
             fi
-
-            NEW_TAG="v${NEW_VERSION}"
           fi
 
+          NEW_TAG="v${NEW_VERSION}"
           if git rev-parse -q --verify "refs/tags/${NEW_TAG}" >/dev/null; then
             echo "Tag ${NEW_TAG} already exists. Aborting." >&2
             exit 1
@@ -122,11 +120,13 @@ jobs:
         run: dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore --configuration Release
+        run: >
+          dotnet build --no-restore --configuration Release
+          -p:Version=${{ steps.version.outputs.new_version }}
 
       - name: Pack
         run: >
-          dotnet pack --no-build --configuration Release
+          dotnet pack src/EntityFrameworkCore.Locking --no-build --configuration Release
           --output ./artifacts
           -p:Version=${{ steps.version.outputs.new_version }}
 

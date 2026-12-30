@@ -2,7 +2,6 @@ using System.Data.Common;
 using System.Security.Cryptography;
 using System.Text;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.Internal;
 using Microsoft.EntityFrameworkCore;
 

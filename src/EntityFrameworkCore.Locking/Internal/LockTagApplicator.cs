@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 

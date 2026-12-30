@@ -1,6 +1,6 @@
 using EntityFrameworkCore.Locking.Internal;
 
-namespace EntityFrameworkCore.Locking.PostgreSQL;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>
 /// PostgreSQL-specific locking extension methods.
@@ -13,7 +13,7 @@ public static class PostgresQueryableLockingExtensions
     /// Blocks other writers but does not block transactions holding FOR KEY SHARE (e.g. FK lookups).
     /// Requires an active transaction on the DbContext.
     /// </summary>
-    /// <exception cref="Exceptions.LockingConfigurationException">
+    /// <exception cref="LockingConfigurationException">
     /// Thrown when the source does not support EF Core async queries.
     /// </exception>
     public static IQueryable<T> ForNoKeyUpdate<T>(
@@ -37,7 +37,7 @@ public static class PostgresQueryableLockingExtensions
     /// Minimal shared lock — only blocks FOR UPDATE, not FOR NO KEY UPDATE or FOR SHARE.
     /// Intended for FK-referencing queries. Requires an active transaction on the DbContext.
     /// </summary>
-    /// <exception cref="Exceptions.LockingConfigurationException">
+    /// <exception cref="LockingConfigurationException">
     /// Thrown when the source does not support EF Core async queries.
     /// </exception>
     public static IQueryable<T> ForKeyShare<T>(

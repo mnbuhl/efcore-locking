@@ -2,7 +2,6 @@ using System.Data;
 using System.Data.Common;
 using AwesomeAssertions;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.Internal;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;

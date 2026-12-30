@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Abstractions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>
 /// Result of a distributed lock acquisition.

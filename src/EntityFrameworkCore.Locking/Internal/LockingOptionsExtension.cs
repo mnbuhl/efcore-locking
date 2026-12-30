@@ -1,14 +1,12 @@
 using EntityFrameworkCore.Locking.Abstractions;
 using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Query;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace EntityFrameworkCore.Locking.Internal;
 
-/// <summary>
-/// EF Core options extension that registers the ILockingProvider and ILockSqlGenerator
-/// into the scoped service collection for a DbContext.
-/// </summary>
-public sealed class LockingOptionsExtension : IDbContextOptionsExtension
+internal sealed class LockingOptionsExtension : IDbContextOptionsExtension
 {
     private readonly ILockingProvider _provider;
 
@@ -22,14 +20,53 @@ public sealed class LockingOptionsExtension : IDbContextOptionsExtension
     public void ApplyServices(IServiceCollection services)
     {
         services.AddSingleton(_provider);
-        services.AddSingleton(_provider);
-        services.AddSingleton(_provider.RowLockGenerator);
         services.AddSingleton(_provider.RowLockGenerator);
         services.AddSingleton(_provider.ExceptionTranslator);
-        services.AddSingleton(_provider.ExceptionTranslator);
+
+        var descriptor = services.LastOrDefault(service => service.ServiceType == typeof(IQuerySqlGeneratorFactory));
+        if (descriptor is null)
+            throw new LockingConfigurationException(
+                "The EF Core provider did not register a relational SQL generator."
+            );
+
+        services[services.IndexOf(descriptor)] = ServiceDescriptor.Describe(
+            descriptor.ServiceType,
+            serviceProvider => DecorateQuerySqlGenerator(serviceProvider, descriptor),
+            descriptor.Lifetime
+        );
     }
 
-    public void Validate(IDbContextOptions options) { }
+    private LockingQuerySqlGeneratorFactory DecorateQuerySqlGenerator(
+        IServiceProvider services,
+        ServiceDescriptor descriptor
+    )
+    {
+        var providerFactory =
+            descriptor.ImplementationInstance
+            ?? descriptor.ImplementationFactory?.Invoke(services)
+            ?? ActivatorUtilities.CreateInstance(services, descriptor.ImplementationType!);
+        return new LockingQuerySqlGeneratorFactory(
+            (IQuerySqlGeneratorFactory)providerFactory,
+            services.GetRequiredService<QuerySqlGeneratorDependencies>(),
+            services.GetRequiredService<RelationalCommandBuilderDependencies>(),
+            _provider.RowLockGenerator
+        );
+    }
+
+    public void Validate(IDbContextOptions options)
+    {
+        var coreOptions = options.FindExtension<CoreOptionsExtension>();
+        if (coreOptions?.InternalServiceProvider is not null)
+            throw new LockingConfigurationException("UseLocking cannot be combined with UseInternalServiceProvider.");
+
+        if (
+            coreOptions?.ReplacedServices?.Keys.Any(service => service.Item1 == typeof(IQuerySqlGeneratorFactory))
+            == true
+        )
+            throw new LockingConfigurationException(
+                "UseLocking cannot be combined with ReplaceService for IQuerySqlGeneratorFactory."
+            );
+    }
 
     private sealed class ExtensionInfo : DbContextOptionsExtensionInfo
     {

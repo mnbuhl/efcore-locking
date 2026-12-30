@@ -1,6 +1,5 @@
 using System.Data;
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.SqlServer.Tests.Fixtures;
 using EntityFrameworkCore.Locking.Tests.Infrastructure;
 using Microsoft.Data.SqlClient;
@@ -53,6 +52,34 @@ public class ConcurrencyTests(SqlServerFixture fixture) : ConcurrencyTestsBase
     }
 
     // --- SqlServer-specific ---
+
+    [Theory]
+    [InlineData(LockBehavior.NoWait)]
+    [InlineData(LockBehavior.SkipLocked)]
+    public async Task ForUpdate_WhenCorrelatedFilterReadsCategoryWithUpdateLock_ReturnsProduct(LockBehavior behavior)
+    {
+        await using var lockHolder = CreateContext();
+        var productId = await SeedAsync(lockHolder);
+        var category = await lockHolder.Categories.SingleAsync();
+
+        // SQL Server allows a regular read of a row held with an update lock.
+        await using var holderTransaction = await lockHolder.Database.BeginTransactionAsync();
+        await lockHolder.Database.ExecuteSqlRawAsync(
+            "SELECT [Id] FROM [Categories] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = {0}",
+            category.Id
+        );
+
+        await using var reader = CreateContext();
+        await using var readerTransaction = await reader.Database.BeginTransactionAsync();
+        var products = await reader
+            .Products.Where(p =>
+                p.Id == productId && reader.Categories.Any(c => c.Id == p.CategoryId && c.Name == category.Name)
+            )
+            .ForUpdate(behavior)
+            .ToListAsync();
+
+        products.Should().ContainSingle().Which.Id.Should().Be(productId);
+    }
 
     [Theory]
     [InlineData(false, IsolationLevel.ReadCommitted, false)]

@@ -1,5 +1,4 @@
 using System.Data.Common;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.EntityFrameworkCore;
 
 namespace EntityFrameworkCore.Locking.Abstractions;
@@ -9,7 +8,7 @@ namespace EntityFrameworkCore.Locking.Abstractions;
 /// Session locks survive transactions and release on disposal or connection close.
 /// Transaction locks are owned by the caller's existing transaction and release on completion.
 /// </summary>
-public interface IAdvisoryLockProvider
+internal interface IAdvisoryLockProvider
 {
     /// <summary>Whether this provider supports native transaction-scoped advisory locks.</summary>
     bool SupportsTransactionLocks => false;

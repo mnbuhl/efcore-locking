@@ -2,15 +2,19 @@ using EntityFrameworkCore.Locking.Abstractions;
 
 namespace EntityFrameworkCore.Locking.SqlServer;
 
-public sealed class SqlServerLockSqlGenerator : ILockSqlGenerator
+internal sealed class SqlServerLockSqlGenerator : ILockSqlGenerator
 {
-    // SQL Server uses table hints, not trailing clauses — the clause is embedded via VisitTable
+    // SQL Server applies this hint to each table declaration.
     public string GenerateLockClause(LockOptions options) => BuildTableHint(options);
 
     public bool SupportsLockOptions(LockOptions options) =>
-        // READPAST cannot preserve HOLDLOCK's transaction-duration shared locks.
-        options.Mode != LockMode.ForShare
-        || options.Behavior != LockBehavior.SkipLocked;
+        options.Mode switch
+        {
+            LockMode.ForUpdate => true,
+            // READPAST cannot preserve HOLDLOCK's transaction-duration shared locks.
+            LockMode.ForShare => options.Behavior != LockBehavior.SkipLocked,
+            _ => false,
+        };
 
     public string? GeneratePreStatementSql(LockOptions options)
     {

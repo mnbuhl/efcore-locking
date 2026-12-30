@@ -1,10 +1,8 @@
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 
-namespace EntityFrameworkCore.Locking.PostgreSQL;
+namespace EntityFrameworkCore.Locking.MySql;
 
-/// <summary>Generates PostgreSQL FOR UPDATE / FOR SHARE SQL fragments.</summary>
-public sealed class PostgresLockSqlGenerator : ILockSqlGenerator
+internal sealed class MySqlLockSqlGenerator : ILockSqlGenerator
 {
     public string GenerateLockClause(LockOptions options)
     {
@@ -12,8 +10,6 @@ public sealed class PostgresLockSqlGenerator : ILockSqlGenerator
         {
             LockMode.ForUpdate => "FOR UPDATE",
             LockMode.ForShare => "FOR SHARE",
-            LockMode.ForNoKeyUpdate => "FOR NO KEY UPDATE",
-            LockMode.ForKeyShare => "FOR KEY SHARE",
             _ => throw new LockingConfigurationException($"Unsupported lock mode: {options.Mode}"),
         };
 
@@ -32,10 +28,12 @@ public sealed class PostgresLockSqlGenerator : ILockSqlGenerator
 
     public string? GeneratePreStatementSql(LockOptions options)
     {
-        // Postgres WAIT with timeout: SET LOCAL lock_timeout (transaction-scoped, reverts at transaction end)
+        // MySQL timeout is in seconds (integer, min 1); convert ms ceiling
         if (options.Behavior == LockBehavior.Wait && options.Timeout.HasValue)
-            return $"SET LOCAL lock_timeout = '{(long)options.Timeout.Value.TotalMilliseconds}ms'";
-
+        {
+            var seconds = Math.Max(1L, (long)Math.Ceiling(options.Timeout.Value.TotalSeconds));
+            return $"SET SESSION innodb_lock_wait_timeout = {seconds}";
+        }
         return null;
     }
 }

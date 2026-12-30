@@ -31,12 +31,12 @@ dotnet test
 
 ## Architecture
 
-The library is split into a provider-agnostic core and three database provider projects. Consumers reference only the provider project they need.
+The library builds one `EntityFrameworkCore.Locking` assembly and NuGet package. The database-specific SQL and lock behavior live in internal folders within that project. The application supplies its EF Core database provider.
 
 ### Row-level locking flow
 
 1. `ForUpdate()` / `ForShare()` (in `src/EntityFrameworkCore.Locking/Extensions/QueryableLockingExtensions.cs`) sets `LockContext.Current` (an `AsyncLocal<LockOptions?>`) and calls `TagWith("__efcore_locking:<mode>:<behavior>:<timeout>")` on the queryable.
-2. Each provider's `LockingQuerySqlGenerator` (subclass of EF Core's `QuerySqlGenerator`) reads `LockContext.Current` and appends the provider-specific lock clause to the emitted SQL.
+2. The locking SQL generator wraps the active provider's SQL generator through EF Core Relational. It reads the lock tag on the translated select and adds a trailing clause or per-table SQL Server hints to the provider's SQL.
 3. `LockingValidationInterceptor` (a `DbCommandInterceptor`) runs on every command:
    - In `ReaderExecuting`: validates an active transaction exists, then prepends any pre-statement SQL (e.g. `SET LOCAL lock_timeout`) returned by `ILockSqlGenerator.GeneratePreStatementSql`.
    - In `ReaderExecuted`: clears `LockContext.Current` and wraps the reader in `TranslatingDbDataReader` if the SQL contained the lock tag. Uses the **SQL tag** (not `LockContext`) as the signal because `AsyncLocal` changes in child continuations do not propagate back.
@@ -51,19 +51,16 @@ The library is split into a provider-agnostic core and three database provider p
 
 ### Provider structure
 
-Each of the three provider projects (`EntityFrameworkCore.Locking.PostgreSQL`, `.MySql`, `.SqlServer`) contains the same seven-file shape:
+Each of the three internal database folders (`PostgreSQL`, `MySql`, `SqlServer`) contains the same locking components:
 
 | File | Role |
 |------|------|
-| `*LockingProvider.cs` | `ILockingProvider` — wires together the other six components |
+| `*LockingProvider.cs` | Registers the locking implementation for a database |
 | `*AdvisoryLockProvider.cs` | `IAdvisoryLockProvider` — advisory lock SQL |
 | `*LockSqlGenerator.cs` | `ILockSqlGenerator` — lock clause and pre-statement SQL strings |
-| `*LockingQuerySqlGenerator.cs` | EF Core `QuerySqlGenerator` subclass — appends lock clause |
-| `*LockingQuerySqlGeneratorFactory.cs` | Replaces `IQuerySqlGeneratorFactory` in EF Core DI |
 | `*ExceptionTranslator.cs` | `IExceptionTranslator` — maps driver exceptions to typed `LockingException` subclasses |
-| `*LockingServiceCollectionExtensions.cs` | `UseLocking()` — single DI registration entry point |
 
-`UseLocking()` registers the provider via `LockingOptionsExtension`, replaces `IQuerySqlGeneratorFactory`, and adds `LockingValidationInterceptor` + `DistributedLockCleanupInterceptor`.
+`UseLocking()` selects the locking implementation for the configured EF Core provider. `LockingOptionsExtension` registers it and decorates `IQuerySqlGeneratorFactory`. The library also installs `LockingValidationInterceptor` and `DistributedLockCleanupInterceptor`.
 
 ### Key constraints
 
@@ -76,7 +73,7 @@ Each of the three provider projects (`EntityFrameworkCore.Locking.PostgreSQL`, `
 ### Build configuration
 
 - `Directory.Build.props` — shared across all projects: configures `Nullable=enable` for projects targeting `net10.0;net11.0`, `TreatWarningsAsErrors=true`, suppresses `EF1001` (intentional EF Core internal API use) and `CS1591`.
-- `Directory.Packages.props` — centralized versions for tests and benchmarks. Library projects disable CPM and declare bounded dependency ranges; standalone samples also disable CPM and pin their own versions.
+- `Directory.Packages.props` — centralized versions for tests and benchmarks. The library declares its own EF Core Relational range; standalone samples pin their own provider versions.
 - Assertion library in tests is `AwesomeAssertions` (not FluentAssertions).
 
 ### Test structure

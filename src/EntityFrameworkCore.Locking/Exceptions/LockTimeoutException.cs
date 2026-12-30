@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>Thrown when a lock acquisition times out (NOWAIT or WAIT timeout exceeded).</summary>
 public class LockTimeoutException : LockAcquisitionFailedException

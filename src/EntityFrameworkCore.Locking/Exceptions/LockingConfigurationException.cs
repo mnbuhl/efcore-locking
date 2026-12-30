@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>
 /// Thrown for programmer errors: missing transaction, unsupported query shape,

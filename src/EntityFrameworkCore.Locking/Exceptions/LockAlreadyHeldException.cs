@@ -1,4 +1,4 @@
-namespace EntityFrameworkCore.Locking.Exceptions;
+namespace EntityFrameworkCore.Locking;
 
 /// <summary>Thrown when the caller attempts to acquire a lock that is already held on the same connection.</summary>
 public class LockAlreadyHeldException : LockAcquisitionFailedException

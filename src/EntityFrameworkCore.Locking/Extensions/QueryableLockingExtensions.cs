@@ -9,7 +9,7 @@ public static class QueryableLockingExtensions
     /// Acquires an exclusive row-level lock (FOR UPDATE) on the selected rows.
     /// Requires an active EF, explicitly enlisted, or ambient TransactionScope transaction.
     /// </summary>
-    /// <exception cref="Exceptions.LockingConfigurationException">
+    /// <exception cref="LockingConfigurationException">
     /// Thrown when the source does not support EF Core async queries, or at query execution time
     /// if no active transaction exists, or if the query shape is
     /// incompatible with row locking: DISTINCT, GROUP BY, set operations (Union/Except/Intersect),
@@ -35,7 +35,7 @@ public static class QueryableLockingExtensions
     /// Acquires a shared row-level lock (FOR SHARE) on the selected rows.
     /// Requires an active EF, explicitly enlisted, or ambient TransactionScope transaction.
     /// </summary>
-    /// <exception cref="Exceptions.LockingConfigurationException">
+    /// <exception cref="LockingConfigurationException">
     /// Thrown when the source does not support EF Core async queries, or at query execution time
     /// if no active transaction exists, or if the query shape is
     /// incompatible with row locking: DISTINCT, GROUP BY, set operations (Union/Except/Intersect),

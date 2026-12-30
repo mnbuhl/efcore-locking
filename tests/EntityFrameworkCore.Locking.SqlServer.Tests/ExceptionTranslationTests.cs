@@ -1,7 +1,6 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using AwesomeAssertions;
-using EntityFrameworkCore.Locking.Exceptions;
 using Microsoft.Data.SqlClient;
 using Xunit;
 

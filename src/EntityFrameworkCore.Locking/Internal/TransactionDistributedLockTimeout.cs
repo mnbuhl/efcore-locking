@@ -1,5 +1,3 @@
-using EntityFrameworkCore.Locking.Exceptions;
-
 namespace EntityFrameworkCore.Locking.Internal;
 
 internal static class TransactionDistributedLockTimeout

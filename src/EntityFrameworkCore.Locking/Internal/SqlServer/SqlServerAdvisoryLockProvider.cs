@@ -1,9 +1,7 @@
 using System.Data;
 using System.Data.Common;
 using EntityFrameworkCore.Locking.Abstractions;
-using EntityFrameworkCore.Locking.Exceptions;
 using EntityFrameworkCore.Locking.Internal;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 
@@ -36,7 +34,10 @@ internal sealed class SqlServerAdvisoryLockProvider : IAdvisoryLockProvider
         {
             await cmd.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
-        catch (SqlException) when (ct.IsCancellationRequested)
+        catch (DbException exception)
+            when (ct.IsCancellationRequested
+                && DatabaseError.IsFrom(exception, SqlServerExceptionTranslator.DriverErrorType)
+            )
         {
             throw new OperationCanceledException(ct);
         }
@@ -241,11 +242,14 @@ internal sealed class SqlServerAdvisoryLockProvider : IAdvisoryLockProvider
             ct.ThrowIfCancellationRequested();
             await command.ExecuteNonQueryAsync(ct).ConfigureAwait(false);
         }
-        catch (SqlException) when (ct.IsCancellationRequested)
+        catch (DbException exception)
+            when (ct.IsCancellationRequested
+                && DatabaseError.IsFrom(exception, SqlServerExceptionTranslator.DriverErrorType)
+            )
         {
             throw new OperationCanceledException(ct);
         }
-        catch (SqlException exception) when (exception.Number == 1205)
+        catch (DbException exception) when (SqlServerExceptionTranslator.GetErrorNumber(exception) == 1205)
         {
             throw new DeadlockException($"Deadlock detected acquiring distributed lock '{key}'.", exception);
         }
@@ -267,7 +271,7 @@ internal sealed class SqlServerAdvisoryLockProvider : IAdvisoryLockProvider
         {
             command.ExecuteNonQuery();
         }
-        catch (SqlException exception) when (exception.Number == 1205)
+        catch (DbException exception) when (SqlServerExceptionTranslator.GetErrorNumber(exception) == 1205)
         {
             throw new DeadlockException($"Deadlock detected acquiring distributed lock '{key}'.", exception);
         }

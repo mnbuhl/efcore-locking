@@ -16,7 +16,7 @@ on:
         default: ''
         options: ['', alpha, beta, rc]
       version_override:
-        description: "Manual version (e.g. 2.0.0 or 2.0.0-rc.1) — ignores bump and pre_release"
+        description: "Manual version (e.g. 1.6.2 or 1.6.2-hotfix.1) — ignores bump and pre_release"
         type: string
         required: false
 
@@ -97,11 +97,6 @@ jobs:
             else
               NEW_VERSION="${BASE}"
             fi
-          fi
-
-          if [[ ! "$NEW_VERSION" =~ ^([2-9]|[1-9][0-9]+)\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error::The unified package requires a release version in major 2 or later. Select a major bump or supply a version such as 2.0.0."
-            exit 1
           fi
 
           NEW_TAG="v${NEW_VERSION}"

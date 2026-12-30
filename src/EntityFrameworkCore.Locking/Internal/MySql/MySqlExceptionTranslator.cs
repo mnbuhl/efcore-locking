@@ -7,12 +7,18 @@ internal sealed class MySqlExceptionTranslator : IExceptionTranslator
 {
     public LockingException? Translate(Exception exception)
     {
-        var mysqlEx = DatabaseError.Find(exception, "MySqlConnector.MySqlException");
+        var connectorException = DatabaseError.Find(exception, "MySqlConnector.MySqlException");
+        var oracleException = DatabaseError.Find(exception, "MySql.Data.MySqlClient.MySqlException");
+        var mysqlEx = connectorException ?? oracleException;
 
         if (mysqlEx is null)
             return null;
 
-        return mysqlEx.Data["Server Error Code"] switch
+        var errorNumber =
+            connectorException?.Data["Server Error Code"]
+            ?? oracleException?.GetType().GetProperty("Number")?.GetValue(oracleException);
+
+        return errorNumber switch
         {
             1213 => new DeadlockException("MySQL deadlock detected.", mysqlEx),
             1205 => new LockTimeoutException("MySQL lock wait timeout exceeded.", mysqlEx),

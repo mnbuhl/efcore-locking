@@ -37,10 +37,12 @@ public class OracleMySqlIntegrationTests(MySqlFixture fixture)
     }
 
     [Fact]
-    public async Task AcquireDistributedLockAsync_WhenSameKeyIsHeld_ShouldTimeoutUntilReleased()
+    public async Task AcquireDistributedLockAsync_WithoutUseLocking_ShouldTimeoutUntilReleased()
     {
-        await using var owner = CreateContext();
-        await using var contender = CreateContext();
+        var options = new DbContextOptionsBuilder<TestDbContext>().UseMySQL(fixture.ConnectionString).Options;
+        await using var owner = new TestDbContext(options);
+        await using var contender = new TestDbContext(options);
+        owner.Database.SupportsDistributedLocks().Should().BeTrue();
         const string key = "oracle-provider-advisory-lock";
 
         await using (await owner.Database.AcquireDistributedLockAsync(key))

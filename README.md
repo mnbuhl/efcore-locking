@@ -164,6 +164,8 @@ await tx.CommitAsync();
 
 ## Distributed locks
 
+Advisory locks work directly on a configured DbContext. Call `UseLocking()` for query row locks or automatic cleanup diagnostics. Dispose session lock handles before closing the connection.
+
 Advisory locks coordinate across processes using an application-defined key. The following methods default to session scope — held until the handle is disposed or the connection drops. Pass `scope: DistributedLockScope.Transaction` to hold the lock until transaction completion, as described below.
 
 ```csharp

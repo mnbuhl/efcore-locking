@@ -1,8 +1,5 @@
 using EntityFrameworkCore.Locking.Abstractions;
 using EntityFrameworkCore.Locking.Internal;
-using EntityFrameworkCore.Locking.MySql;
-using EntityFrameworkCore.Locking.PostgreSQL;
-using EntityFrameworkCore.Locking.SqlServer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,15 +45,11 @@ public static class LockingOptionsBuilderExtensions
             );
 
         var providerAssembly = databaseProvider.GetType().Assembly.GetName().Name;
-        ILockingProvider provider = providerAssembly switch
-        {
-            "Npgsql.EntityFrameworkCore.PostgreSQL" => new PostgresLockingProvider(),
-            "Microting.EntityFrameworkCore.MySql" or "MySql.EntityFrameworkCore" => new MySqlLockingProvider(),
-            "Microsoft.EntityFrameworkCore.SqlServer" => new SqlServerLockingProvider(),
-            _ => throw new LockingConfigurationException(
+        var provider =
+            LockingProviders.Find(providerAssembly)
+            ?? throw new LockingConfigurationException(
                 $"The EF Core provider '{providerAssembly}' is not supported by EntityFrameworkCore.Locking."
-            ),
-        };
+            );
 
         ((IDbContextOptionsBuilderInfrastructure)optionsBuilder).AddOrUpdateExtension(
             new LockingOptionsExtension(provider)

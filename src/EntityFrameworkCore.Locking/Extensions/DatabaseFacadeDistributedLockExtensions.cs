@@ -16,6 +16,8 @@ namespace EntityFrameworkCore.Locking;
 /// acquiring session-scoped or transaction-scoped distributed (advisory) locks.
 /// </summary>
 /// <remarks>
+/// Advisory locks use the configured context's connection and do not require <c>UseLocking()</c>.
+/// Always dispose session lock handles before closing or returning the connection.
 /// Transaction scope uses the caller's existing transaction and never opens/closes the connection or creates/enlists a transaction.
 /// The transaction owns the lock lifetime; releasing or disposing its result is a no-op.
 /// IsAcquired records the acquisition outcome and does not track transaction completion or native savepoint rollback.
@@ -33,8 +35,8 @@ public static class DatabaseFacadeDistributedLockExtensions
     /// <param name="mode">Distributed lock mode. Defaults to exclusive.</param>
     /// <param name="scope">Session by default; Transaction requires an open connection and an active EF transaction or explicitly EF-enlisted ambient transaction.</param>
     /// <exception cref="LockingConfigurationException">
-    /// Thrown if the key is null, empty, or longer than 255 characters; if no locking provider is
-    /// registered; if the provider does not support the requested scope; or if transaction setup or scope is invalid.
+    /// Thrown if the key is null, empty, or longer than 255 characters; if the database provider is
+    /// unsupported; if the provider does not support the requested scope; or if transaction setup or scope is invalid.
     /// </exception>
     /// <exception cref="LockTimeoutException">
     /// Thrown if <paramref name="timeout"/> is exceeded before the lock can be acquired.
@@ -58,8 +60,8 @@ public static class DatabaseFacadeDistributedLockExtensions
     /// <param name="mode">Distributed lock mode. Defaults to exclusive.</param>
     /// <param name="scope">Session by default; Transaction requires an open connection and an active EF transaction or explicitly EF-enlisted ambient transaction.</param>
     /// <exception cref="LockingConfigurationException">
-    /// Thrown if the key is null, empty, or longer than 255 characters; if no locking provider is
-    /// registered; if the provider does not support the requested scope; or if transaction setup or scope is invalid.
+    /// Thrown if the key is null, empty, or longer than 255 characters; if the database provider is
+    /// unsupported; if the provider does not support the requested scope; or if transaction setup or scope is invalid.
     /// </exception>
     /// <returns>A session handle or null on contention; for Transaction, an immutable non-null IsAcquired result whose release/disposal are no-ops.</returns>
     public static Task<IDistributedLockHandle?> TryAcquireDistributedLockAsync(
@@ -224,7 +226,7 @@ public static class DatabaseFacadeDistributedLockExtensions
     /// <summary>Returns true if the configured EF Core provider supports distributed locks.</summary>
     public static bool SupportsDistributedLocks(this DatabaseFacade database)
     {
-        var lp = ((IInfrastructure<IServiceProvider>)database).Instance.GetService<ILockingProvider>();
+        var lp = FindProvider(database);
         return lp?.AdvisoryLockProvider is not null;
     }
 
@@ -232,7 +234,7 @@ public static class DatabaseFacadeDistributedLockExtensions
     /// <remarks>This reports capability only, not whether the connection or transaction is ready.</remarks>
     public static bool SupportsTransactionDistributedLocks(this DatabaseFacade database)
     {
-        var lp = ((IInfrastructure<IServiceProvider>)database).Instance.GetService<ILockingProvider>();
+        var lp = FindProvider(database);
         return lp?.AdvisoryLockProvider?.SupportsTransactionLocks ?? false;
     }
 
@@ -374,15 +376,19 @@ public static class DatabaseFacadeDistributedLockExtensions
     private static DbContext GetContext(DatabaseFacade database) =>
         ((IDatabaseFacadeDependenciesAccessor)database).Context;
 
+    private static ILockingProvider? FindProvider(DatabaseFacade database) =>
+        ((IInfrastructure<IServiceProvider>)database).Instance.GetService<ILockingProvider>()
+        ?? LockingProviders.Find(database.ProviderName);
+
     private static IAdvisoryLockProvider ResolveProvider(
         DatabaseFacade database,
         DistributedLockScope scope = DistributedLockScope.Session
     )
     {
-        var lp = ((IInfrastructure<IServiceProvider>)database).Instance.GetService<ILockingProvider>();
+        var lp = FindProvider(database);
         if (lp is null)
             throw new LockingConfigurationException(
-                "No ILockingProvider is registered. Call UseLocking() when configuring the DbContext."
+                $"The EF Core provider '{database.ProviderName}' does not support distributed locks."
             );
         var provider = lp.AdvisoryLockProvider;
         if (provider is null || (scope == DistributedLockScope.Transaction && !provider.SupportsTransactionLocks))

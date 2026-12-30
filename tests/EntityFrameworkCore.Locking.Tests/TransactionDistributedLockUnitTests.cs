@@ -342,15 +342,12 @@ public class TransactionDistributedLockUnitTests
         foreach (var registered in new[] { true, false })
         {
             var connection = new TransactionTestConnection(ConnectionState.Closed);
-            var options = new DbContextOptionsBuilder<DbContext>()
+            var builder = new DbContextOptionsBuilder<DbContext>()
                 .UseSqlServer(connection)
-                .EnableServiceProviderCaching(false)
-                .Options;
+                .EnableServiceProviderCaching(false);
             if (registered)
-                options =
-                    (DbContextOptions<DbContext>)
-                        options.WithExtension(new LockingOptionsExtension(new FakeLockingProvider()));
-            using var context = new DbContext(options);
+                LockingOptionsBuilderExtensions.ConfigureLocking(builder, new FakeLockingProvider());
+            using var context = new DbContext(builder.Options);
             context.Database.SupportsTransactionDistributedLocks().Should().BeFalse();
             if (registered)
                 context.Database.SupportsDistributedLocks().Should().BeTrue();
@@ -446,13 +443,11 @@ public class TransactionDistributedLockUnitTests
     private static TransactionTestContext CreateContext(TransactionTestConnection? connection = null)
     {
         var provider = new TransactionTestRootProvider();
-        var options = new DbContextOptionsBuilder<TransactionTestContext>()
+        var builder = new DbContextOptionsBuilder<TransactionTestContext>()
             .UseSqlServer(connection ?? new TransactionTestConnection())
-            .EnableServiceProviderCaching(false)
-            .Options;
-        options =
-            (DbContextOptions<TransactionTestContext>)options.WithExtension(new LockingOptionsExtension(provider));
-        return new TransactionTestContext(options, provider);
+            .EnableServiceProviderCaching(false);
+        LockingOptionsBuilderExtensions.ConfigureLocking(builder, provider);
+        return new TransactionTestContext(builder.Options, provider);
     }
 }
 

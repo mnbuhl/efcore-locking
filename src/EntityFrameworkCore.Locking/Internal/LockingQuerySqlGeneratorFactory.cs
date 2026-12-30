@@ -9,15 +9,18 @@ using Microsoft.EntityFrameworkCore.Storage;
 namespace EntityFrameworkCore.Locking.Internal;
 
 internal sealed class LockingQuerySqlGeneratorFactory(
-    IQuerySqlGeneratorFactory providerFactory,
+    ProviderQuerySqlGeneratorFactory providerFactory,
+    IServiceProvider services,
     QuerySqlGeneratorDependencies queryDependencies,
     RelationalCommandBuilderDependencies commandDependencies,
     ILockSqlGenerator lockSqlGenerator
 ) : IQuerySqlGeneratorFactory
 {
+    private readonly IQuerySqlGeneratorFactory _providerFactory = providerFactory.Create(services);
+
     public QuerySqlGenerator Create() =>
         new LockingQuerySqlGenerator(
-            providerFactory.Create(),
+            _providerFactory.Create(),
             queryDependencies,
             commandDependencies,
             lockSqlGenerator

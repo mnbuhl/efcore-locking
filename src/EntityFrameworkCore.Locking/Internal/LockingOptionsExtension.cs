@@ -6,65 +6,49 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace EntityFrameworkCore.Locking.Internal;
 
-internal sealed class LockingOptionsExtension : IDbContextOptionsExtension
+internal sealed class LockingOptionsExtension(ILockingProvider? provider) : IDbContextOptionsExtension
 {
-    private readonly ILockingProvider _provider;
-
-    public LockingOptionsExtension(ILockingProvider provider)
-    {
-        _provider = provider;
-    }
-
     public DbContextOptionsExtensionInfo Info => new ExtensionInfo(this);
 
     public void ApplyServices(IServiceCollection services)
     {
-        services.AddSingleton(_provider);
-        services.AddSingleton(_provider.RowLockGenerator);
-        services.AddSingleton(_provider.ExceptionTranslator);
-
-        var descriptor = services.LastOrDefault(service => service.ServiceType == typeof(IQuerySqlGeneratorFactory));
-        if (descriptor is null)
-            throw new LockingConfigurationException(
-                "The EF Core provider did not register a relational SQL generator."
-            );
-
-        services[services.IndexOf(descriptor)] = ServiceDescriptor.Describe(
-            descriptor.ServiceType,
-            serviceProvider => DecorateQuerySqlGenerator(serviceProvider, descriptor),
-            descriptor.Lifetime
+        services.AddSingleton(serviceProvider =>
+            provider ?? LockingProviders.GetProvider(serviceProvider.GetServices<IDatabaseProvider>().Single().Name)
         );
-    }
-
-    private LockingQuerySqlGeneratorFactory DecorateQuerySqlGenerator(
-        IServiceProvider services,
-        ServiceDescriptor descriptor
-    )
-    {
-        var providerFactory =
-            descriptor.ImplementationInstance
-            ?? descriptor.ImplementationFactory?.Invoke(services)
-            ?? ActivatorUtilities.CreateInstance(services, descriptor.ImplementationType!);
-        return new LockingQuerySqlGeneratorFactory(
-            (IQuerySqlGeneratorFactory)providerFactory,
-            services.GetRequiredService<QuerySqlGeneratorDependencies>(),
-            services.GetRequiredService<RelationalCommandBuilderDependencies>(),
-            _provider.RowLockGenerator
+        services.AddSingleton(serviceProvider =>
+            serviceProvider.GetRequiredService<ILockingProvider>().RowLockGenerator
         );
+        services.AddSingleton(serviceProvider =>
+            serviceProvider.GetRequiredService<ILockingProvider>().ExceptionTranslator
+        );
+
+        // EF Core applies replacements after all extensions have registered their services.
+        // Retain the original registrations so the decorator can resolve the provider factory.
+        services.AddSingleton(new ProviderQuerySqlGeneratorFactory(services));
     }
 
     public void Validate(IDbContextOptions options)
     {
+        LockingProviders.GetConfiguredProvider(options);
+
         var coreOptions = options.FindExtension<CoreOptionsExtension>();
         if (coreOptions?.InternalServiceProvider is not null)
-            throw new LockingConfigurationException("UseLocking cannot be combined with UseInternalServiceProvider.");
+            throw new LockingConfigurationException("Locking cannot be combined with UseInternalServiceProvider.");
 
+        ValidateServiceReplacement(options, typeof(LockingQuerySqlGeneratorFactory));
+    }
+
+    internal static void ValidateServiceReplacement(IDbContextOptions options, Type? expectedReplacement)
+    {
+        var replacements = options.FindExtension<CoreOptionsExtension>()?.ReplacedServices;
         if (
-            coreOptions?.ReplacedServices?.Keys.Any(service => service.Item1 == typeof(IQuerySqlGeneratorFactory))
-            == true
+            replacements?.Any(replacement =>
+                replacement.Key.Item1 == typeof(IQuerySqlGeneratorFactory)
+                && (replacement.Key.Item2 is not null || replacement.Value != expectedReplacement)
+            ) == true
         )
             throw new LockingConfigurationException(
-                "UseLocking cannot be combined with ReplaceService for IQuerySqlGeneratorFactory."
+                "Locking cannot be combined with ReplaceService for IQuerySqlGeneratorFactory."
             );
     }
 

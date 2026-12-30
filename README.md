@@ -16,32 +16,21 @@ The locking package contains support for all three databases. Your application s
 
 ## Setup
 
-Import `EntityFrameworkCore.Locking` and call `.UseLocking()` after configuring your EF Core provider:
+Register locking alongside your existing EF Core context registration. Either registration can come first.
 
 ```csharp
 using EntityFrameworkCore.Locking;
 using Microsoft.EntityFrameworkCore;
 
-// PostgreSQL
-services.AddDbContext<AppDbContext>(o =>
-    o.UseNpgsql(connectionString)
-     .UseLocking());
-
-// MySQL
-services.AddDbContext<AppDbContext>(o =>
-    o.UseMySql(connectionString, serverVersion)
-     .UseLocking());
-
-// MySQL with Oracle Connector/NET
-services.AddDbContext<AppDbContext>(o =>
-    o.UseMySQL(connectionString)
-     .UseLocking());
-
-// SQL Server
-services.AddDbContext<AppDbContext>(o =>
-    o.UseSqlServer(connectionString)
-     .UseLocking());
+services.AddEntityFrameworkCoreLocking<AppDbContext>();
+services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
 ```
+
+This enables row-level and distributed locking on the configured context. For MySQL, configure
+`UseMySql(connectionString, serverVersion)` or Oracle's `UseMySQL(connectionString)`. For SQL
+Server, configure `UseSqlServer(connectionString)`.
+
+For contexts whose options you build directly, call `.UseLocking()` after configuring the provider.
 
 ## Row-level locks
 
@@ -163,8 +152,6 @@ await tx.CommitAsync();
 | `ForKeyShare()` | `FOR KEY SHARE` (PostgreSQL only) |
 
 ## Distributed locks
-
-Advisory locks work directly on a configured DbContext. Call `UseLocking()` for query row locks or automatic cleanup diagnostics. Dispose session lock handles before closing the connection.
 
 Advisory locks coordinate across processes using an application-defined key. The following methods default to session scope — held until the handle is disposed or the connection drops. Pass `scope: DistributedLockScope.Transaction` to hold the lock until transaction completion, as described below.
 

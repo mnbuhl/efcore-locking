@@ -11,7 +11,7 @@ namespace EntityFrameworkCore.Locking.MySql;
 /// MySQL advisory lock provider using GET_LOCK / RELEASE_LOCK.
 /// Keys longer than 64 chars are deterministically hashed to "lock:" + hex(SHA256)[..58] = 64 chars total.
 /// Note: the "lock:" prefix is reserved — callers using raw keys should avoid that prefix.
-/// Cancellation sends a KILL QUERY to the server via MySqlConnector's side-channel;
+/// Cancellation depends on the ADO.NET driver and server;
 /// if the server does not honor it, cancellation may be delayed by up to the timeout.
 /// Sub-second timeouts are rounded up to the next whole second (MySQL granularity).
 /// </summary>

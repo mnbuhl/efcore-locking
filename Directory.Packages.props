@@ -21,6 +21,8 @@
        projects disable CPM and declare bounded dependency ranges themselves. -->
   <PropertyGroup>
     <EfCoreMajor Condition="'$(EfCoreMajor)' == ''">10</EfCoreMajor>
+    <OracleMySqlVersion>10.0.1</OracleMySqlVersion>
+    <OracleMySqlVersion Condition="'$(EfCoreMajor)' == '11'">11.0.0-preview</OracleMySqlVersion>
     <!-- Microting 10.0.6 first introduced the renamed assembly and namespaces. -->
     <MicrotingVersion>10.0.6</MicrotingVersion>
     <MicrotingVersion Condition="'$(EfCoreMajor)' == '11'">11.0.0</MicrotingVersion>
@@ -31,6 +33,7 @@
       Version="$(EfCoreMajor).0.0"
     />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="$(EfCoreMajor).0.0" />
+    <PackageVersion Include="MySql.EntityFrameworkCore" Version="$(OracleMySqlVersion)" />
     <PackageVersion Include="Microting.EntityFrameworkCore.MySql" Version="$(MicrotingVersion)" />
     <PackageVersion
       Include="Microsoft.EntityFrameworkCore.SqlServer"

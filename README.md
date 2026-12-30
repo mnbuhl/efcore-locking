@@ -32,6 +32,11 @@ services.AddDbContext<AppDbContext>(o =>
     o.UseMySql(connectionString, serverVersion)
      .UseLocking());
 
+// MySQL with Oracle Connector/NET
+services.AddDbContext<AppDbContext>(o =>
+    o.UseMySQL(connectionString)
+     .UseLocking());
+
 // SQL Server
 services.AddDbContext<AppDbContext>(o =>
     o.UseSqlServer(connectionString)
@@ -392,6 +397,7 @@ provider in your application, using a version compatible with your EF Core versi
 | PostgreSQL | Npgsql `[10.0.0,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. |
 | SQL Server | Microsoft SQL Server `[10.0.0,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. |
 | MySQL / MariaDB | Microting `[10.0.6,12.0.0)` | EF Core 10 on .NET 10 and 11; EF Core 11 on .NET 11. Microting 10.0.6 requires EF Core 10.0.6–10.0.999; Microting 11.0.0 requires EF Core 11.0.0–11.0.999. |
+| MySQL | Oracle Connector/NET `MySql.EntityFrameworkCore` | EF Core 10 with 10.0.1. EF Core 11 with 11.0.0-preview. |
 
 CI tests the combinations listed above. EF Core 11 requires .NET 11.
 

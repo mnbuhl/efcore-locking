@@ -414,7 +414,7 @@ minimum because it introduced the renamed assembly and namespaces. Keep calling
 
 ## Benchmarks
 
-The `benchmarks/` directory contains BenchmarkDotNet benchmarks measuring the overhead added by the SQL generator and interceptor.
+The `benchmarks/` directory contains BenchmarkDotNet benchmarks for SQL generation and lock-tag lookup.
 
 ```bash
 dotnet run -c Release --project benchmarks/EntityFrameworkCore.Locking.Benchmarks -- --version=<x.y.z>
@@ -422,7 +422,7 @@ dotnet run -c Release --project benchmarks/EntityFrameworkCore.Locking.Benchmark
 
 `--version` is required and labels the results folder (`results/v<x.y.z>/`). Additional BenchmarkDotNet arguments (e.g. `--filter '*SqlGeneration*'`) can be appended.
 
-Latest results: [v0.6.1 benchmark summary](benchmarks/EntityFrameworkCore.Locking.Benchmarks/results/v0.6.1/README.md).
+The [v2.0.0 benchmark summary](benchmarks/EntityFrameworkCore.Locking.Benchmarks/results/v2.0.0/README.md) covers PostgreSQL, MySQL, and SQL Server. Earlier results are in the [v0.6.1 benchmark summary](benchmarks/EntityFrameworkCore.Locking.Benchmarks/results/v0.6.1/README.md).
 
 Optimization comparison: [leading lock-tag scan](benchmarks/EntityFrameworkCore.Locking.Benchmarks/results/vlock-tag-scan/README.md).
 

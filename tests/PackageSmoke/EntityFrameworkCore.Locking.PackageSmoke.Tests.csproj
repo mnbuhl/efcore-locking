@@ -6,7 +6,7 @@
     <DefineConstants>$(DefineConstants);$(LockingProvider)</DefineConstants>
   </PropertyGroup>
   <ItemGroup Condition="'$(LockingPackageVersion)' != ''">
-    <PackageVersion Include="EntityFrameworkCore.Locking" Version="$(LockingPackageVersion)" />
+    <PackageVersion Include="EntityFrameworkCore.Locking" Version="[$(LockingPackageVersion)]" />
     <PackageReference Include="EntityFrameworkCore.Locking" />
     <PackageReference
       Include="Npgsql.EntityFrameworkCore.PostgreSQL"
